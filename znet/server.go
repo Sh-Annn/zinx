@@ -1,0 +1,98 @@
+package znet
+
+import (
+	"fmt"
+	"net"
+	"time"
+
+	"github.com/Sh-Annn/zinx/ziface"
+)
+
+type Server struct {
+	Name      string // 服务器名称
+	IPVersion string // tcp 或者 其他
+	IP        string
+	Port      int
+}
+
+// 实现 zifaces/iserver
+func (s *Server) Start() {
+	fmt.Printf("[START] Server listenner at IP: %s, Port %d, is starting\n", s.IP, s.Port)
+
+	// 开启一个协程做服务端业务
+	go func() {
+		// 1. 获取 IP 地址
+		addr, err := net.ResolveTCPAddr(s.IPVersion, fmt.Sprintf("%s:%d", s.IP, s.Port))
+		if err != nil {
+			fmt.Println("resolve tcp addr err:", err)
+			return
+		}
+
+		// 2. 监听地址
+		listenner, err := net.ListenTCP(s.IPVersion, addr)
+		if err != nil {
+			fmt.Println("listen", s.IPVersion, "err:", err)
+			return
+		}
+
+		// 3. 启动serve网络连接服务
+		for {
+			// 3.1 阻塞等待客户端连接
+			conn, err := listenner.Accept()
+			if err != nil {
+				fmt.Println("Accept err:", err)
+				continue
+			}
+
+			// 3.2 TODO Server.Start() 设置服务器最大连接数量
+
+			// 3.3 TODO Server.Start() 处理新连接请求的“业务”方法，需有 handler 和 conn 绑定
+
+			// 暂时做一个最大 512 字节的回显
+			go func() {
+				for {
+					buf := make([]byte, 512)
+					cnt, err := conn.Read(buf)
+					if err != nil {
+						fmt.Println("recv buf err:", err)
+						continue
+					}
+
+					// 回显
+					if _, err = conn.Write(buf[:cnt]); err != nil {
+						fmt.Println("write back buf err:", err)
+						continue
+					}
+				}
+			}()
+
+		}
+	}()
+}
+
+func (s *Server) Stop() {
+	fmt.Println("[STOP] Zinx server, Name:", s.Name)
+
+	// TODO Server.Stop() 清理相关连接信息
+
+}
+
+func (s *Server) Serve() {
+	s.Start()
+
+	// TODO Server.Serve() 如果需要在启动服务时处理其他事情，在此添加
+
+	// 阻塞，否则主go退出，listenner 也会退出
+	for {
+		time.Sleep(10 * time.Second)
+	}
+}
+
+func NewServer(name string) ziface.IServer {
+	return &Server{
+		Name:      name,
+		IPVersion: "tcp4",
+		IP:        "0.0.0.0",
+		Port:      7777,
+	}
+}
