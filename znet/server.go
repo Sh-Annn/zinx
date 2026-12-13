@@ -1,6 +1,7 @@
 package znet
 
 import (
+	"errors"
 	"fmt"
 	"net"
 	"time"
@@ -15,6 +16,18 @@ type Server struct {
 	Port      int
 }
 
+// ==================== 定义当前客户端连接的 handle api ====================
+func CallBackToClient(conn *net.TCPConn, data []byte, cnt int) error {
+	// 回显业务
+	fmt.Println("[Conn Handle] CallBackToClient ...")
+	if _, err := conn.Write(data[:cnt]); err != nil {
+		fmt.Println("write back buf err:", err)
+		return errors.New("CallBackToClient error")
+	}
+	return nil
+}
+
+// ==================== 实现 ziface.iServer 里的全部接口方法  ====================
 // 实现 zifaces/iserver
 func (s *Server) Start() {
 	fmt.Printf("[START] Server listenner at IP: %s, Port %d, is starting\n", s.IP, s.Port)
@@ -35,10 +48,14 @@ func (s *Server) Start() {
 			return
 		}
 
+		// TODO 应该有一个自动生成 ID 的方法
+		var cid uint32
+		cid = 0
+
 		// 3. 启动serve网络连接服务
 		for {
 			// 3.1 阻塞等待客户端连接
-			conn, err := listenner.Accept()
+			conn, err := listenner.AcceptTCP()
 			if err != nil {
 				fmt.Println("Accept err:", err)
 				continue
@@ -47,25 +64,10 @@ func (s *Server) Start() {
 			// 3.2 TODO Server.Start() 设置服务器最大连接数量
 
 			// 3.3 TODO Server.Start() 处理新连接请求的“业务”方法，需有 handler 和 conn 绑定
+			dealConn := NewConnection(conn, cid, CallBackToClient)
+			cid++
 
-			// 暂时做一个最大 512 字节的回显
-			go func() {
-				for {
-					buf := make([]byte, 512)
-					cnt, err := conn.Read(buf)
-					if err != nil {
-						fmt.Println("recv buf err:", err)
-						continue
-					}
-
-					// 回显
-					if _, err = conn.Write(buf[:cnt]); err != nil {
-						fmt.Println("write back buf err:", err)
-						continue
-					}
-				}
-			}()
-
+			go dealConn.Start()
 		}
 	}()
 }
