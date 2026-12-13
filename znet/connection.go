@@ -1,0 +1,96 @@
+package znet
+
+import (
+	"fmt"
+	"net"
+
+	"github.com/Sh-Annn/zinx/ziface"
+)
+
+type Connection struct {
+	Conn     *net.TCPConn // 当前连接的 socket 套接字
+	ConnID   uint32       // 当前连接的 ID，也可以说是 SessionID，全局唯一
+	isClosed bool         // 当前连接的 关闭状态
+
+	handleAPI ziface.HandleFunc // 该连接的处理方法 api
+
+	ExitBufChan chan bool // 通知当前连接 关闭/退出 的通道
+}
+
+// 创建连接的方法
+func NewConnection(conn *net.TCPConn, connID uint32, callbackAPI ziface.HandleFunc) *Connection {
+	c := &Connection{
+		Conn:        conn,
+		ConnID:      connID,
+		isClosed:    false,
+		handleAPI:   callbackAPI,
+		ExitBufChan: make(chan bool, 1),
+	}
+	return c
+}
+
+func (c *Connection) StartReader() {
+	fmt.Println("Reader Goroutine is  running")
+	defer fmt.Println(c.RemoteAddr().String(), "conn reader exit!")
+	defer c.Stop()
+
+	for {
+		buf := make([]byte, 512)
+		cnt, err := c.Conn.Read(buf)
+		if err != nil {
+			fmt.Println("recv buf err:", err)
+			c.ExitBufChan <- true
+			continue
+		}
+
+		// 调用当前连接的业务方法（已经绑定过的 handleAPI）
+		if err := c.handleAPI(c.Conn, buf, cnt); err != nil {
+			fmt.Println("connID", c.ConnID, "handle is error")
+			c.ExitBufChan <- true
+			return
+		}
+	}
+}
+
+func (c *Connection) Start() {
+	// 开启处理该连接读取到客户端数据之后的请求业务
+	go c.StartReader()
+
+	// 阻塞 Connection 的主线程
+	for {
+		select {
+		case <-c.ExitBufChan: // 得到退出信号，不再阻塞
+			return
+		}
+	}
+}
+
+func (c *Connection) Stop() {
+	// 1. 如果连接在处理过程中发生错误导致信号已经是关闭状态
+	if c.isClosed == true {
+		return
+	}
+
+	c.isClosed = true
+
+	// TODO Connection Stop() 如果用户注册了该链接的关闭回调业务，那么在此刻应该显示调用
+
+	c.Conn.Close()        // 关闭 socket 连接
+	c.ExitBufChan <- true // 通知从缓冲队列读取数据的业务，该连接已经关闭
+	close(c.ExitBufChan)  // 关闭全部通道
+}
+
+// 从当前连接获取原始的 socket TCPConn
+func (c *Connection) GetTCPConnection() *net.TCPConn {
+	return c.Conn
+}
+
+// 获取当前连接 ID
+func (c *Connection) GetConnID() uint32 {
+	return c.ConnID
+}
+
+// 获取远程客户端地址信息
+func (c *Connection) RemoteAddr() net.Addr {
+	return c.Conn.RemoteAddr()
+}
