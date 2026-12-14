@@ -5,6 +5,8 @@ import (
 	"net"
 	"testing"
 	"time"
+
+	"github.com/Sh-Annn/zinx/ziface"
 )
 
 // 模拟 Client
@@ -39,11 +41,40 @@ func ClientTest(t *testing.T) {
 	}
 }
 
+type PingRouter struct {
+	BaseRouter
+}
+
+func (this *PingRouter) PreHandle(request ziface.IRequest) {
+	fmt.Println("Call Router PreHandle")
+	_, err := request.GetConnection().GetConnection().Write([]byte("before ping ...\n"))
+	if err != nil {
+		fmt.Println("call back ping ping ping error")
+	}
+}
+
+func (this *PingRouter) Handle(request ziface.IRequest) {
+	fmt.Println("Call Router Handle")
+	_, err := request.GetConnection().GetConnection().Write([]byte("ping ...\n"))
+	if err != nil {
+		fmt.Println("call back ping ping ping error")
+	}
+}
+
+func (this *PingRouter) PostHandle(request ziface.IRequest) {
+	fmt.Println("Call Router PostHandle")
+	_, err := request.GetConnection().GetConnection().Write([]byte("after ping ...\n"))
+	if err != nil {
+		fmt.Println("call back ping ping ping error")
+	}
+}
+
 // 模拟 Server
 func TestServer(t *testing.T) {
 	// 服务端测试
 	// 1. 创建句柄
-	s := NewServer("[zinx V0.1]")
+	s := NewServer("[zinx V0.3]")
+	s.AddRouter(&PingRouter{})
 
 	go ClientTest(t)
 
