@@ -14,6 +14,17 @@ type Server struct {
 	IPVersion string // tcp 或者 其他
 	IP        string
 	Port      int
+	Router    ziface.IRouter // 当前服务器支持处理的路由映射表
+}
+
+func NewServer(name string) ziface.IServer {
+	return &Server{
+		Name:      name,
+		IPVersion: "tcp4",
+		IP:        "0.0.0.0",
+		Port:      7777,
+		Router:    nil,
+	}
 }
 
 // ==================== 定义当前客户端连接的 handle api ====================
@@ -64,7 +75,7 @@ func (s *Server) Start() {
 			// 3.2 TODO Server.Start() 设置服务器最大连接数量
 
 			// 3.3 TODO Server.Start() 处理新连接请求的“业务”方法，需有 handler 和 conn 绑定
-			dealConn := NewConnection(conn, cid, CallBackToClient)
+			dealConn := NewConnection(conn, cid, s.Router)
 			cid++
 
 			go dealConn.Start()
@@ -90,11 +101,7 @@ func (s *Server) Serve() {
 	}
 }
 
-func NewServer(name string) ziface.IServer {
-	return &Server{
-		Name:      name,
-		IPVersion: "tcp4",
-		IP:        "0.0.0.0",
-		Port:      7777,
-	}
+func (s *Server) AddRouter(router ziface.IRouter) {
+	s.Router = router
+	fmt.Println("Add Router succ!")
 }
