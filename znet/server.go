@@ -6,6 +6,7 @@ import (
 	"net"
 	"time"
 
+	"github.com/Sh-Annn/zinx/utils"
 	"github.com/Sh-Annn/zinx/ziface"
 )
 
@@ -18,11 +19,13 @@ type Server struct {
 }
 
 func NewServer(name string) ziface.IServer {
+	utils.GlobalObject.Reload()
+
 	return &Server{
-		Name:      name,
+		Name:      utils.GlobalObject.Name,
 		IPVersion: "tcp4",
-		IP:        "0.0.0.0",
-		Port:      7777,
+		IP:        utils.GlobalObject.Host,
+		Port:      utils.GlobalObject.Port,
 		Router:    nil,
 	}
 }
@@ -41,7 +44,12 @@ func CallBackToClient(conn *net.TCPConn, data []byte, cnt int) error {
 // ==================== 实现 ziface.iServer 里的全部接口方法  ====================
 // 实现 zifaces/iserver
 func (s *Server) Start() {
-	fmt.Printf("[START] Server listenner at IP: %s, Port %d, is starting\n", s.IP, s.Port)
+	fmt.Printf("[START] Server name %s ,Server listenner at IP: %s, Port %d, is starting\n", s.Name, s.IP, s.Port)
+	fmt.Printf("[ZINX] Version: %s, MaxConn: %d, MaxPacketSize: %d\n",
+		utils.GlobalObject.Version,
+		utils.GlobalObject.MaxConn,
+		utils.GlobalObject.MaxPacketSize,
+	)
 
 	// 开启一个协程做服务端业务
 	go func() {
