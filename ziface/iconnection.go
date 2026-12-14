@@ -13,6 +13,7 @@ type IConnection interface {
 	* 获取远程客户端地址信息 RemoteAddr() net.Addr
 	 */
 	GetConnID() uint32
+	GetConnection() net.Conn
 }
 
 //

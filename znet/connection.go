@@ -8,22 +8,22 @@ import (
 )
 
 type Connection struct {
-	Conn     *net.TCPConn // 当前连接的 socket 套接字
-	ConnID   uint32       // 当前连接的 ID，也可以说是 SessionID，全局唯一
-	isClosed bool         // 当前连接的 关闭状态
+	Conn     net.Conn // 当前连接的 socket 套接字
+	ConnID   uint32   // 当前连接的 ID，也可以说是 SessionID，全局唯一
+	isClosed bool     // 当前连接的 关闭状态
 
-	handleAPI ziface.HandleFunc // 该连接的处理方法 api
+	Router ziface.IRouter // 当前连接的处理方法 router
 
 	ExitBufChan chan bool // 通知当前连接 关闭/退出 的通道
 }
 
 // 创建连接的方法
-func NewConnection(conn *net.TCPConn, connID uint32, callbackAPI ziface.HandleFunc) *Connection {
+func NewConnection(conn net.Conn, connID uint32, router ziface.IRouter) *Connection {
 	c := &Connection{
 		Conn:        conn,
 		ConnID:      connID,
 		isClosed:    false,
-		handleAPI:   callbackAPI,
+		Router:      router,
 		ExitBufChan: make(chan bool, 1),
 	}
 	return c
@@ -36,19 +36,25 @@ func (c *Connection) StartReader() {
 
 	for {
 		buf := make([]byte, 512)
-		cnt, err := c.Conn.Read(buf)
+		_, err := c.Conn.Read(buf)
 		if err != nil {
 			fmt.Println("recv buf err:", err)
 			c.ExitBufChan <- true
 			continue
 		}
 
-		// 调用当前连接的业务方法（已经绑定过的 handleAPI）
-		if err := c.handleAPI(c.Conn, buf, cnt); err != nil {
-			fmt.Println("connID", c.ConnID, "handle is error")
-			c.ExitBufChan <- true
-			return
+		// 当前连接的 request 信息
+		req := Request{
+			conn: c,
+			data: buf,
 		}
+
+		// 从 router 中找到注册绑定当前连接的 Handle 方法
+		go func(request ziface.IRequest) {
+			c.Router.PreHandle(request)
+			c.Router.Handle(request)
+			c.Router.PostHandle(request)
+		}(&req)
 	}
 }
 
@@ -81,7 +87,7 @@ func (c *Connection) Stop() {
 }
 
 // 从当前连接获取原始的 socket TCPConn
-func (c *Connection) GetTCPConnection() *net.TCPConn {
+func (c *Connection) GetConnection() net.Conn {
 	return c.Conn
 }
 
