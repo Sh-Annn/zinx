@@ -1,7 +1,9 @@
 package znet
 
 import (
+	"errors"
 	"fmt"
+	"io"
 	"net"
 
 	"github.com/Sh-Annn/zinx/ziface"
@@ -35,18 +37,43 @@ func (c *Connection) StartReader() {
 	defer c.Stop()
 
 	for {
-		buf := make([]byte, 512)
-		_, err := c.Conn.Read(buf)
+		// 创建解包对象
+		dp := NewDataPack()
+
+		// 读取客户端 Msg Head 数据
+		headData := make([]byte, dp.GetHeadLen())
+		_, err := io.ReadFull(c.GetConnection(), headData)
 		if err != nil {
-			fmt.Println("recv buf err:", err)
+			fmt.Println("read msg head err:", err)
 			c.ExitBufChan <- true
 			continue
 		}
 
+		// 拆包，得到 msgId 和 DataLen 存入 msg
+		msg, err := dp.UnPack(headData)
+		if err != nil {
+			fmt.Println("unpack err:", err)
+			c.ExitBufChan <- true
+			continue
+		}
+
+		// 根据 DataLen 将 data 存入 msg
+		var data []byte
+		if msg.GetDataLen() > 0 {
+			data = make([]byte, msg.GetDataLen())
+			_, err := io.ReadFull(c.GetConnection(), data)
+			if err != nil {
+				fmt.Println("read data err:", err)
+				c.ExitBufChan <- true
+				continue
+			}
+		}
+		msg.SetData(data)
+
 		// 当前连接的 request 信息
 		req := Request{
 			conn: c,
-			data: buf,
+			msg:  msg,
 		}
 
 		// 从 router 中找到注册绑定当前连接的 Handle 方法
@@ -99,4 +126,27 @@ func (c *Connection) GetConnID() uint32 {
 // 获取远程客户端地址信息
 func (c *Connection) RemoteAddr() net.Addr {
 	return c.Conn.RemoteAddr()
+}
+
+func (c *Connection) SendMsg(msgId uint32, data []byte) error {
+	if c.isClosed == true {
+		return errors.New("connection closed when send msg")
+	}
+
+	// 将 data 封包，并且发送
+	dp := NewDataPack()
+	msg, err := dp.Pack(NewMessage(msgId, data))
+	if err != nil {
+		fmt.Println("Pack error msg id=", msgId)
+		return errors.New("pack msg error")
+	}
+
+	// 写回客户端
+	if _, err := c.Conn.Write(msg); err != nil {
+		fmt.Println("Write msg error id=", msgId)
+		c.ExitBufChan <- true
+		return errors.New("conn write error")
+	}
+
+	return nil
 }
