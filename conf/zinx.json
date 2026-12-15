@@ -1,4 +1,5 @@
 {
+  "Version": "0.5",
   "Name": "demo server",
   "Host": "127.0.0.1",
   "TcpPort": 7777,
