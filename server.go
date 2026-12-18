@@ -11,38 +11,37 @@ type PingRouter struct {
 	znet.BaseRouter
 }
 
-// func (this *PingRouter) PreHandle(request ziface.IRequest) {
-// 	fmt.Println("Call Router PreHandle")
-// 	_, err := request.GetConnection().GetConnection().Write([]byte("before ping ...\n"))
-// 	if err != nil {
-// 		fmt.Println("call back ping ping ping error")
-// 	}
-// }
-
 func (this *PingRouter) Handle(request ziface.IRequest) {
 	fmt.Println("Call Router Handle")
 	fmt.Println("Received from msgId=", request.GetMsgID(), "data=", string(request.GetData()))
 
 	// 回写数据
-	if err := request.GetConnection().SendMsg(1, []byte("ping...ping...ping")); err != nil {
+	if err := request.GetConnection().SendMsg(0, []byte("ping...ping...ping")); err != nil {
 		fmt.Println(err)
 	}
 }
 
-// func (this *PingRouter) PostHandle(request ziface.IRequest) {
-// 	fmt.Println("Call Router PostHandle")
-// 	_, err := request.GetConnection().GetConnection().Write([]byte("after ping ...\n"))
-// 	if err != nil {
-// 		fmt.Println("call back ping ping ping error")
-// 	}
-// }
+type HelloZinxRouter struct {
+	znet.BaseRouter
+}
+
+func (this *HelloZinxRouter) Handle(request ziface.IRequest) {
+	fmt.Println("Call HelloZinx Handle")
+	fmt.Println("Received from msgId=", request.GetMsgID(), "data=", string(request.GetData()))
+
+	// 回写数据
+	if err := request.GetConnection().SendMsg(1, []byte("Hello zinx v0.6")); err != nil {
+		fmt.Println(err)
+	}
+}
 
 // 模拟 Server
 func main() {
 	// 服务端测试
 	// 1. 创建句柄
 	s := znet.NewServer("[zinx V0.5]")
-	s.AddRouter(&PingRouter{})
+	s.AddRouter(0, &PingRouter{})
+	s.AddRouter(1, &HelloZinxRouter{})
 
 	// 2. 开启服务
 	s.Serve()

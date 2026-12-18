@@ -14,18 +14,19 @@ type Connection struct {
 	ConnID   uint32   // 当前连接的 ID，也可以说是 SessionID，全局唯一
 	isClosed bool     // 当前连接的 关闭状态
 
-	Router ziface.IRouter // 当前连接的处理方法 router
+	// 消息管理模块，对应 msgId 和相应的处理方法
+	MsgHandler ziface.IMsgHandle
 
 	ExitBufChan chan bool // 通知当前连接 关闭/退出 的通道
 }
 
 // 创建连接的方法
-func NewConnection(conn net.Conn, connID uint32, router ziface.IRouter) *Connection {
+func NewConnection(conn net.Conn, connID uint32, msgHandler ziface.IMsgHandle) *Connection {
 	c := &Connection{
 		Conn:        conn,
 		ConnID:      connID,
 		isClosed:    false,
-		Router:      router,
+		MsgHandler:  msgHandler,
 		ExitBufChan: make(chan bool, 1),
 	}
 	return c
@@ -77,11 +78,7 @@ func (c *Connection) StartReader() {
 		}
 
 		// 从 router 中找到注册绑定当前连接的 Handle 方法
-		go func(request ziface.IRequest) {
-			c.Router.PreHandle(request)
-			c.Router.Handle(request)
-			c.Router.PostHandle(request)
-		}(&req)
+		go c.MsgHandler.DoMsgHandler(&req)
 	}
 }
 
