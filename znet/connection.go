@@ -18,6 +18,8 @@ type Connection struct {
 	MsgHandler ziface.IMsgHandle
 
 	ExitBufChan chan bool // 通知当前连接 关闭/退出 的通道
+
+	msgChan chan []byte // 读写传递的通道
 }
 
 // 创建连接的方法
@@ -28,6 +30,7 @@ func NewConnection(conn net.Conn, connID uint32, msgHandler ziface.IMsgHandle) *
 		isClosed:    false,
 		MsgHandler:  msgHandler,
 		ExitBufChan: make(chan bool, 1),
+		msgChan:     make(chan []byte),
 	}
 	return c
 }
@@ -82,9 +85,30 @@ func (c *Connection) StartReader() {
 	}
 }
 
+// 用来处理向客户端写回数据的 goroutine
+func (c *Connection) StartWriter() {
+	fmt.Println("Writer Goroutine is  running")
+	defer fmt.Println(c.RemoteAddr().String(), "conn writer exit!")
+
+	for {
+		select {
+		case data := <-c.msgChan:
+			if _, err := c.Conn.Write(data); err != nil {
+				fmt.Println("Send Data error:", err, "Conn Writer exit")
+				return
+			}
+		case <-c.ExitBufChan:
+			// conn 已经关闭
+			return
+		}
+	}
+}
+
 func (c *Connection) Start() {
 	// 开启处理该连接读取到客户端数据之后的请求业务
 	go c.StartReader()
+	// 开启连接的写入线程
+	go c.StartWriter()
 
 	// 阻塞 Connection 的主线程
 	for {
@@ -139,11 +163,7 @@ func (c *Connection) SendMsg(msgId uint32, data []byte) error {
 	}
 
 	// 写回客户端
-	if _, err := c.Conn.Write(msg); err != nil {
-		fmt.Println("Write msg error id=", msgId)
-		c.ExitBufChan <- true
-		return errors.New("conn write error")
-	}
+	c.msgChan <- msg
 
 	return nil
 }
