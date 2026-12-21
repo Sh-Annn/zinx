@@ -15,7 +15,8 @@ type Server struct {
 	IPVersion  string // tcp 或者 其他
 	IP         string
 	Port       int
-	msgHandler ziface.IMsgHandle // 用来绑定 MsgId 和对应的处理方法
+	msgHandler ziface.IMsgHandle   // 用来绑定 MsgId 和对应的处理方法
+	ConnMgr    ziface.IConnManager // 当前Server的链接管理器
 }
 
 func NewServer(name string) ziface.IServer {
@@ -27,6 +28,7 @@ func NewServer(name string) ziface.IServer {
 		IP:         utils.GlobalObject.Host,
 		Port:       utils.GlobalObject.Port,
 		msgHandler: NewMsgHandler(),
+		ConnMgr:    NewConnManager(),
 	}
 }
 
@@ -83,9 +85,13 @@ func (s *Server) Start() {
 			}
 
 			// 3.2 TODO Server.Start() 设置服务器最大连接数量
+			if s.ConnMgr.Len() >= utils.GlobalObject.MaxConn {
+				conn.Close()
+				continue
+			}
 
 			// 3.3 TODO Server.Start() 处理新连接请求的“业务”方法，需有 handler 和 conn 绑定
-			dealConn := NewConnection(conn, cid, s.msgHandler)
+			dealConn := NewConnection(s, conn, cid, s.msgHandler)
 			cid++
 
 			go dealConn.Start()
@@ -97,6 +103,7 @@ func (s *Server) Stop() {
 	fmt.Println("[STOP] Zinx server, Name:", s.Name)
 
 	// TODO Server.Stop() 清理相关连接信息
+	s.ConnMgr.ClearConn()
 
 }
 
@@ -114,4 +121,8 @@ func (s *Server) Serve() {
 func (s *Server) AddRouter(msgId uint32, router ziface.IRouter) {
 	s.msgHandler.AddRouter(msgId, router)
 	fmt.Println("Add Router succ!")
+}
+
+func (s *Server) GetConnMgr() ziface.IConnManager {
+	return s.ConnMgr
 }

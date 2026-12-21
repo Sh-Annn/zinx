@@ -11,6 +11,8 @@ import (
 )
 
 type Connection struct {
+	Server ziface.IServer // 当前conn属于哪个server,在conn初始化时添加
+
 	Conn     net.Conn // 当前连接的 socket 套接字
 	ConnID   uint32   // 当前连接的 ID，也可以说是 SessionID，全局唯一
 	isClosed bool     // 当前连接的 关闭状态
@@ -20,19 +22,25 @@ type Connection struct {
 
 	ExitBufChan chan bool // 通知当前连接 关闭/退出 的通道
 
-	msgChan chan []byte // 读写传递的通道
+	msgChan     chan []byte // 读写传递的通道
+	msgBuffChan chan []byte // 用于读、写两个goroutine之间的消息通信
 }
 
 // 创建连接的方法
-func NewConnection(conn net.Conn, connID uint32, msgHandler ziface.IMsgHandle) *Connection {
+func NewConnection(server ziface.IServer, conn net.Conn, connID uint32, msgHandler ziface.IMsgHandle) *Connection {
 	c := &Connection{
+		Server:      server,
 		Conn:        conn,
 		ConnID:      connID,
 		isClosed:    false,
 		MsgHandler:  msgHandler,
 		ExitBufChan: make(chan bool, 1),
 		msgChan:     make(chan []byte),
+		msgBuffChan: make(chan []byte, utils.GlobalObject.MaxMsgChanLen),
 	}
+
+	c.Server.GetConnMgr().Add(c)
+
 	return c
 }
 
@@ -136,7 +144,12 @@ func (c *Connection) Stop() {
 
 	c.Conn.Close()        // 关闭 socket 连接
 	c.ExitBufChan <- true // 通知从缓冲队列读取数据的业务，该连接已经关闭
-	close(c.ExitBufChan)  // 关闭全部通道
+
+	c.Server.GetConnMgr().Remove(c) // 停止时在connMgr管理器中删除自身
+
+	// 关闭全部通道
+	close(c.ExitBufChan)
+	close(c.msgBuffChan)
 }
 
 // 从当前连接获取原始的 socket TCPConn

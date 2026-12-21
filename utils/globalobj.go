@@ -19,6 +19,8 @@ type Globalobj struct {
 	WorkerPoolSize   uint32 // Woker池的数量
 	MaxWorkerTaskLen uint32 // Woker对应富足的任务队列最大任务存储数量
 
+	MaxMsgChanLen uint32
+
 	ConfFilePath string
 }
 
