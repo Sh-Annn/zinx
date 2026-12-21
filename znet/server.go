@@ -15,7 +15,7 @@ type Server struct {
 	IPVersion  string // tcp 或者 其他
 	IP         string
 	Port       int
-	MsgHandler ziface.IMsgHandle // 用来绑定 MsgId 和对应的处理方法
+	msgHandler ziface.IMsgHandle // 用来绑定 MsgId 和对应的处理方法
 }
 
 func NewServer(name string) ziface.IServer {
@@ -26,7 +26,7 @@ func NewServer(name string) ziface.IServer {
 		IPVersion:  "tcp4",
 		IP:         utils.GlobalObject.Host,
 		Port:       utils.GlobalObject.Port,
-		MsgHandler: NewMsgHandler(),
+		msgHandler: NewMsgHandler(),
 	}
 }
 
@@ -53,6 +53,8 @@ func (s *Server) Start() {
 
 	// 开启一个协程做服务端业务
 	go func() {
+		s.msgHandler.StartWorkerPool()
+
 		// 1. 获取 IP 地址
 		addr, err := net.ResolveTCPAddr(s.IPVersion, fmt.Sprintf("%s:%d", s.IP, s.Port))
 		if err != nil {
@@ -83,7 +85,7 @@ func (s *Server) Start() {
 			// 3.2 TODO Server.Start() 设置服务器最大连接数量
 
 			// 3.3 TODO Server.Start() 处理新连接请求的“业务”方法，需有 handler 和 conn 绑定
-			dealConn := NewConnection(conn, cid, s.MsgHandler)
+			dealConn := NewConnection(conn, cid, s.msgHandler)
 			cid++
 
 			go dealConn.Start()
@@ -110,6 +112,6 @@ func (s *Server) Serve() {
 }
 
 func (s *Server) AddRouter(msgId uint32, router ziface.IRouter) {
-	s.MsgHandler.AddRouter(msgId, router)
+	s.msgHandler.AddRouter(msgId, router)
 	fmt.Println("Add Router succ!")
 }

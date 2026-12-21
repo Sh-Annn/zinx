@@ -6,6 +6,7 @@ import (
 	"io"
 	"net"
 
+	"github.com/Sh-Annn/zinx/utils"
 	"github.com/Sh-Annn/zinx/ziface"
 )
 
@@ -81,7 +82,11 @@ func (c *Connection) StartReader() {
 		}
 
 		// 从 router 中找到注册绑定当前连接的 Handle 方法
-		go c.MsgHandler.DoMsgHandler(&req)
+		if utils.GlobalObject.WorkerPoolSize > 0 {
+			c.MsgHandler.SendMsgToTaskQueue(&req)
+		} else {
+			go c.MsgHandler.DoMsgHandler(&req)
+		}
 	}
 }
 
