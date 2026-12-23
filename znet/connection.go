@@ -59,7 +59,7 @@ func (c *Connection) StartReader() {
 		if err != nil {
 			fmt.Println("read msg head err:", err)
 			c.ExitBufChan <- true
-			continue
+			return
 		}
 
 		// 拆包，得到 msgId 和 DataLen 存入 msg
@@ -67,7 +67,7 @@ func (c *Connection) StartReader() {
 		if err != nil {
 			fmt.Println("unpack err:", err)
 			c.ExitBufChan <- true
-			continue
+			return
 		}
 
 		// 根据 DataLen 将 data 存入 msg
@@ -78,7 +78,7 @@ func (c *Connection) StartReader() {
 			if err != nil {
 				fmt.Println("read data err:", err)
 				c.ExitBufChan <- true
-				continue
+				return
 			}
 		}
 		msg.SetData(data)
@@ -133,6 +133,9 @@ func (c *Connection) Start() {
 	// 开启连接的写入线程
 	go c.StartWriter()
 
+	// 执行创建连接的HOOK方法
+	c.Server.CallOnConnStart(c)
+
 	// 阻塞 Connection 的主线程
 	for {
 		select {
@@ -151,6 +154,7 @@ func (c *Connection) Stop() {
 	c.isClosed = true
 
 	// TODO Connection Stop() 如果用户注册了该链接的关闭回调业务，那么在此刻应该显示调用
+	c.Server.CallOnConnStop(c)
 
 	c.Conn.Close()        // 关闭 socket 连接
 	c.ExitBufChan <- true // 通知从缓冲队列读取数据的业务，该连接已经关闭
