@@ -15,6 +15,7 @@ type IConnection interface {
 	GetConnID() uint32
 	GetConnection() net.Conn
 	SendMsg(msgId uint32, data []byte) error
+	SendBuffMsg(msgId uint32, data []byte) error // 带缓冲发送消息接口
 }
 
 //

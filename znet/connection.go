@@ -110,6 +110,16 @@ func (c *Connection) StartWriter() {
 				fmt.Println("Send Data error:", err, "Conn Writer exit")
 				return
 			}
+		case data, ok := <-c.msgBuffChan:
+			if ok {
+				if _, err := c.Conn.Write(data); err != nil {
+					fmt.Println("Send Data error:", err, "Conn Writer exit")
+					return
+				}
+			} else {
+				fmt.Println("msgBuffChan is Closed")
+				break
+			}
 		case <-c.ExitBufChan:
 			// conn 已经关闭
 			return
@@ -182,6 +192,25 @@ func (c *Connection) SendMsg(msgId uint32, data []byte) error {
 
 	// 写回客户端
 	c.msgChan <- msg
+
+	return nil
+}
+
+func (c *Connection) SendBuffMsg(msgId uint32, data []byte) error {
+	if c.isClosed == true {
+		return errors.New("connection closed when send msg")
+	}
+
+	// 将 data 封包，并且发送
+	dp := NewDataPack()
+	msg, err := dp.Pack(NewMessage(msgId, data))
+	if err != nil {
+		fmt.Println("Pack error msg id=", msgId)
+		return errors.New("pack msg error")
+	}
+
+	// 写回客户端
+	c.msgBuffChan <- msg
 
 	return nil
 }
