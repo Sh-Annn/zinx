@@ -17,6 +17,9 @@ type Server struct {
 	Port       int
 	msgHandler ziface.IMsgHandle   // 用来绑定 MsgId 和对应的处理方法
 	ConnMgr    ziface.IConnManager // 当前Server的链接管理器
+
+	OnConnStart func(conn ziface.IConnection) // Server 连接创建时的HOOK函数
+	OnConnStop  func(conn ziface.IConnection) // Server 连接断开时的HOOK函数
 }
 
 func NewServer(name string) ziface.IServer {
@@ -125,4 +128,30 @@ func (s *Server) AddRouter(msgId uint32, router ziface.IRouter) {
 
 func (s *Server) GetConnMgr() ziface.IConnManager {
 	return s.ConnMgr
+}
+
+// 设置该Server的连接创建时HOOK函数
+func (s *Server) SetOnConnStart(hookFunc func(ziface.IConnection)) {
+	s.OnConnStart = hookFunc
+}
+
+// 设置该Server的连接断开时HOOK函数
+func (s *Server) SetOnConnStop(hookFunc func(ziface.IConnection)) {
+	s.OnConnStop = hookFunc
+}
+
+// 调用连接OnConnStart HOOK函数
+func (s *Server) CallOnConnStart(conn ziface.IConnection) {
+	if s.OnConnStart != nil {
+		fmt.Println("---> CallOnConnStart....")
+		s.OnConnStart(conn)
+	}
+}
+
+// 调用连接OnConnStop HOOK函数
+func (s *Server) CallOnConnStop(conn ziface.IConnection) {
+	if s.OnConnStop != nil {
+		fmt.Println("---> CallOnConnStop....")
+		s.OnConnStop(conn)
+	}
 }

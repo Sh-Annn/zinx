@@ -35,11 +35,29 @@ func (this *HelloZinxRouter) Handle(request ziface.IRequest) {
 	}
 }
 
+// 创建连接时执行
+func DoConnectionBegin(conn ziface.IConnection) {
+	fmt.Println("DoConnectionBegin is Called ...")
+	err := conn.SendMsg(2, []byte("DoConnection BEGIN..."))
+	if err != nil {
+		fmt.Println(err)
+	}
+}
+
+// 连接断开时执行
+func DoConnectionLost(conn ziface.IConnection) {
+	fmt.Println("DoConnectionLost is Called ...")
+}
+
 // 模拟 Server
 func main() {
 	// 服务端测试
 	// 1. 创建句柄
 	s := znet.NewServer("[zinx V0.5]")
+
+	s.SetOnConnStart(DoConnectionBegin)
+	s.SetOnConnStop(DoConnectionLost)
+
 	s.AddRouter(0, &PingRouter{})
 	s.AddRouter(1, &HelloZinxRouter{})
 
