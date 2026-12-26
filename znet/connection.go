@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"io"
 	"net"
+	"sync"
 
 	"github.com/Sh-Annn/zinx/utils"
 	"github.com/Sh-Annn/zinx/ziface"
@@ -24,6 +25,9 @@ type Connection struct {
 
 	msgChan     chan []byte // 读写传递的通道
 	msgBuffChan chan []byte // 用于读、写两个goroutine之间的消息通信
+
+	property     map[string]any
+	propertyLock sync.RWMutex
 }
 
 // 创建连接的方法
@@ -37,6 +41,7 @@ func NewConnection(server ziface.IServer, conn net.Conn, connID uint32, msgHandl
 		ExitBufChan: make(chan bool, 1),
 		msgChan:     make(chan []byte),
 		msgBuffChan: make(chan []byte, utils.GlobalObject.MaxMsgChanLen),
+		property:    make(map[string]any),
 	}
 
 	c.Server.GetConnMgr().Add(c)
@@ -217,4 +222,29 @@ func (c *Connection) SendBuffMsg(msgId uint32, data []byte) error {
 	c.msgBuffChan <- msg
 
 	return nil
+}
+
+func (c *Connection) SetProperty(key string, value any) {
+	c.propertyLock.Lock()
+	defer c.propertyLock.Unlock()
+
+	c.property[key] = value
+}
+
+func (c *Connection) GetProperty(key string) (any, error) {
+	c.propertyLock.RLock()
+	defer c.propertyLock.RUnlock()
+
+	if value, ok := c.property[key]; ok {
+		return value, nil
+	} else {
+		return nil, errors.New("no property found")
+	}
+}
+
+func (c *Connection) RemoveProperty(key string) {
+	c.propertyLock.Lock()
+	defer c.propertyLock.Unlock()
+
+	delete(c.property, key)
 }

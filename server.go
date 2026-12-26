@@ -38,6 +38,11 @@ func (this *HelloZinxRouter) Handle(request ziface.IRequest) {
 // 创建连接时执行
 func DoConnectionBegin(conn ziface.IConnection) {
 	fmt.Println("DoConnectionBegin is Called ...")
+
+	fmt.Println("Set conn Name, Home done!")
+	conn.SetProperty("Name", "django")
+	conn.SetProperty("Home", "https://example.com")
+
 	err := conn.SendMsg(2, []byte("DoConnection BEGIN..."))
 	if err != nil {
 		fmt.Println(err)
@@ -46,6 +51,13 @@ func DoConnectionBegin(conn ziface.IConnection) {
 
 // 连接断开时执行
 func DoConnectionLost(conn ziface.IConnection) {
+	if name, err := conn.GetProperty("Name"); err == nil {
+		fmt.Println("Conn Property Name=", name)
+	}
+	if home, err := conn.GetProperty("Home"); err == nil {
+		fmt.Println("Conn Property Name=", home)
+	}
+
 	fmt.Println("DoConnectionLost is Called ...")
 }
 

@@ -16,6 +16,10 @@ type IConnection interface {
 	GetConnection() net.Conn
 	SendMsg(msgId uint32, data []byte) error
 	SendBuffMsg(msgId uint32, data []byte) error // 带缓冲发送消息接口
+
+	SetProperty(key string, value any)   // 设置连接属性
+	GetProperty(key string) (any, error) // 获取连接属性
+	RemoveProperty(key string)           // 溢出连接属性
 }
 
 //
